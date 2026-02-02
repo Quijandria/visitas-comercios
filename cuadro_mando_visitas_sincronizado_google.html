@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Cuadro de mando · Visitas sincronizadas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+body{font-family:'Inter',sans-serif;background:linear-gradient(135deg,#eef2f7,#dbe7f3);margin:0;padding:16px}
+h1{font-size:22px;margin-bottom:4px}
+.small{font-size:13px;color:#555;margin-bottom:12px}
+.card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 6px 18px rgba(0,0,0,.08);margin-bottom:14px}
+.tabs{display:flex;gap:8px}
+.tabs button{flex:1;padding:10px;border:none;border-radius:22px;font-weight:600;background:#cfd8e3}
+.tabs button.active{background:#2563eb;color:#fff}
+.section{display:none} .section.active{display:block}
+input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #ccc;margin-bottom:10px}
+button{border:none;border-radius:20px;padding:8px 14px;font-weight:600;cursor:pointer}
+.save{background:#22c55e;color:#fff;width:100%}
+.edit{background:#f59e0b;color:#fff;font-size:12px}
+.delete{background:#ef4444;color:#fff;font-size:12px}
+.export{background:#2563eb;color:#fff;width:100%}
+.alert{padding:10px;border-radius:10px;margin-bottom:8px;font-size:14px}
+.red{background:#fdecea;color:#8a1c1c}
+.yellow{background:#fff6e0;color:#8a6d1c}
+.green{background:#e6f4ea;color:#1c6b3a}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px;font-size:13px;border-bottom:1px solid #eee}
+tr.urgente{background:#fdecea} tr.atencion{background:#fff6e0} tr.ok{background:#e6f4ea}
+.counter{font-weight:600;margin-bottom:6px}
+@media(max-width:768px){th:nth-child(3),td:nth-child(3),th:nth-child(4),td:nth-child(4){display:none}}
+</style>
+</head>
+<body>
+
+<h1>Cuadro de mando · Visitas</h1>
+<div class="small">Sincronizado con Google Sheets</div>
+
+<div class="card" id="alertas"></div>
+
+<div class="tabs">
+<button onclick="showTab('ACCO')" id="btnACCO">ACCO</button>
+<button onclick="showTab('ACIPMAR')" id="btnACIPMAR">ACIPMAR</button>
+</div>
+
+<div class="card section active" id="formulario">
+<h3 id="formTitle">Nueva visita</h3>
+<select id="asociacion"><option>ACCO</option><option>ACIPMAR</option></select>
+<input id="negocio" placeholder="Negocio">
+<input type="date" id="fecha">
+<select id="tipo">
+<option>Seguimiento</option><option>Primera visita</option>
+<option>Incidencia</option><option>Campaña</option><option>Digitalización</option>
+</select>
+<textarea id="observaciones" placeholder="Observaciones"></textarea>
+<textarea id="accion" placeholder="Próxima acción"></textarea>
+<input type="date" id="proxima">
+<button class="save" onclick="guardar()">Guardar</button>
+</div>
+
+<div class="card">
+<select id="filtroMes" onchange="render()">
+<option value="">Mes</option>
+<option value="0">Enero</option><option value="1">Febrero</option>
+<option value="2">Marzo</option><option value="3">Abril</option>
+<option value="4">Mayo</option><option value="5">Junio</option>
+<option value="6">Julio</option><option value="7">Agosto</option>
+<option value="8">Septiembre</option><option value="9">Octubre</option>
+<option value="10">Noviembre</option><option value="11">Diciembre</option>
+</select>
+<input id="filtroAnio" placeholder="Año" onchange="render()">
+<button class="export" onclick="exportar()">Exportar CSV</button>
+</div>
+
+<div class="card section" id="ACCO">
+<div class="counter" id="contadorACCO"></div>
+<table><thead><tr><th>Negocio</th><th>Fecha</th><th>Tipo</th><th>Próxima</th><th></th></tr></thead>
+<tbody id="tablaACCO"></tbody></table>
+</div>
+
+<div class="card section" id="ACIPMAR">
+<div class="counter" id="contadorACIPMAR"></div>
+<table><thead><tr><th>Negocio</th><th>Fecha</th><th>Tipo</th><th>Próxima</th><th></th></tr></thead>
+<tbody id="tablaACIPMAR"></tbody></table>
+</div>
+
+<script>
+let visitas=[]; let editId=null;
+
+async function cargar(){
+ const res=await fetch("https://script.google.com/macros/s/AKfycbxI6IdT681Oqqb3k0bgfIR_QzmQ-YRzo7VcgjFOLJfPg_iYwsDYtbKWrIMS-0O4JkiJjA/exec");
+ visitas=await res.json();
+ render(); showTab("ACCO");
+}
+
+function showTab(t){
+ ["ACCO","ACIPMAR"].forEach(x=>{
+  document.getElementById(x).classList.remove("active");
+  document.getElementById("btn"+x).classList.remove("active");
+ });
+ document.getElementById(t).classList.add("active");
+ document.getElementById("btn"+t).classList.add("active");
+}
+
+async function guardar(){
+ const data={
+  id: editId||Date.now(),
+  asociacion:asociacion.value,negocio:negocio.value,fecha:fecha.value,
+  tipo:tipo.value,observaciones:observaciones.value,
+  accion:accion.value,proxima:proxima.value
+ };
+ await fetch("https://script.google.com/macros/s/AKfycbxI6IdT681Oqqb3k0bgfIR_QzmQ-YRzo7VcgjFOLJfPg_iYwsDYtbKWrIMS-0O4JkiJjA/exec",{method:"POST",body:JSON.stringify(data)});
+ editId=null; formTitle.innerText="Nueva visita";
+ negocio.value="";observaciones.value="";accion.value="";
+ await cargar();
+}
+
+function estado(v){
+ const hoy=new Date();
+ if(v.proxima && new Date(v.proxima)<hoy) return "urgente";
+ const dias=Math.floor((hoy-new Date(v.fecha))/(1000*60*60*24));
+ if(dias>7) return "atencion";
+ return "ok";
+}
+
+function render(){
+ tablaACCO.innerHTML=""; tablaACIPMAR.innerHTML="";
+ let cA=0,cB=0; const mes=new Date().getMonth();
+ visitas.forEach(v=>{
+  const fila=`<tr class="${estado(v)}">
+   <td>${v.negocio}</td><td>${v.fecha}</td><td>${v.tipo}</td>
+   <td>${v.proxima||"-"}</td>
+   <td><button class="edit" onclick="editar(${v.id})">Editar</button></td>
+  </tr>`;
+  if(v.asociacion==="ACCO"){tablaACCO.innerHTML+=fila;if(new Date(v.fecha).getMonth()===mes)cA++;}
+  else{tablaACIPMAR.innerHTML+=fila;if(new Date(v.fecha).getMonth()===mes)cB++;}
+ });
+ contadorACCO.innerText="Visitas este mes: "+cA;
+ contadorACIPMAR.innerText="Visitas este mes: "+cB;
+ generarAlertas();
+}
+
+function editar(id){
+ const v=visitas.find(x=>x.id==id);
+ editId=id; formTitle.innerText="Editar visita";
+ asociacion.value=v.asociacion; negocio.value=v.negocio;
+ fecha.value=v.fecha; tipo.value=v.tipo;
+ observaciones.value=v.observaciones; accion.value=v.accion; proxima.value=v.proxima;
+ window.scrollTo(0,0);
+}
+
+function generarAlertas(){
+ const hoy=new Date(); let html="";
+ ["ACCO","ACIPMAR"].forEach(a=>{
+  const v=visitas.filter(x=>x.asociacion===a);
+  if(!v.length)return;
+  const ultima=new Date(v.map(x=>x.fecha).sort().slice(-1)[0]);
+  const dias=Math.floor((hoy-ultima)/(1000*60*60*24));
+  if(dias>7) html+=`<div class="alert red">⚠️ ${a}: ${dias} días sin visitas</div>`;
+  const pend=v.filter(x=>x.proxima && new Date(x.proxima)<hoy).length;
+  if(pend) html+=`<div class="alert yellow">🔔 ${a}: ${pend} visitas pendientes</div>`;
+  if(dias<=7 && !pend) html+=`<div class="alert green">✅ ${a}: seguimiento al día</div>`;
+ });
+ alertas.innerHTML=html;
+}
+
+function exportar(){
+ let csv="Asociación,Negocio,Fecha,Tipo,Observaciones,Acción,Próxima\n";
+ visitas.forEach(v=>csv+=`${v.asociacion},${v.negocio},${v.fecha},${v.tipo},${v.observaciones},${v.accion},${v.proxima}\n`);
+ const blob=new Blob([csv],{type:"text/csv"});
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob); a.download="visitas.csv"; a.click();
+}
+
+cargar();
+</script>
+
+</body>
+</html>
